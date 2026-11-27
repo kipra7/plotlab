@@ -1,7 +1,28 @@
+# Mac
+.DS_Store
+
+# AI
+AGENTS.md
+.skills/
+/.work/
+
+# demo data
+/*_measurement_*.csv
+/notebooks/*_measurement_*.csv
+
+# results
+/notebooks/uid_probe_*.json
+/notebooks/uid_compare_*.json
+/notebooks/test.py
+/notebooks/test*.ipynb
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
 *$py.class
+
+# obsidian
+.obsidian
 
 # C extensions
 *.so

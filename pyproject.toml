@@ -1,0 +1,41 @@
+[project]
+name = "plotlab"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "MKPra", email = "124507187+kipra7@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+plotly = [
+    "anywidget>=0.11.0",
+    "plotly>=7.1.0",
+]
+widgets = [
+    "anywidget>=0.11.0",
+    "traitlets>=5",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "anywidget>=0.11.0",
+    # Marimo 0.25's Panel bridge imports curstate from bokeh.io.notebook.
+    # Bokeh 3.10 removed that import; use the Bokeh 3.9 / Panel 1.9 pair.
+    "bokeh>=3.9.2,<3.10",
+    "holoviews>=1.23.2",
+    "jupyterlab>=4.6.4",
+    "marimo>=0.25.2",
+    "pandas>=3.1.0",
+    "panel>=1.9.4,<1.10",
+    "playwright>=1.64.1",
+    "plotly>=7.1.0",
+    "pytest>=9.1.1",
+    "ruff>=0.17.2",
+]
