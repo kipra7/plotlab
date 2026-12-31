@@ -26,6 +26,12 @@ def test_public_api_in_marimo(page, tmp_path, show_api):
         return plots.nth(i).evaluate("p => p.data[0].customdata.at(-1)")
 
     assert seq(0) > 0 and seq(1) > 0
+    if show_api:
+        assert plots.first.evaluate("p => p.data.map(t => t.mode)") == [
+            "lines+markers",
+            "lines+markers",
+        ]
+        assert plots.first.locator(".points .point").count() > 0
     # Re-running the start cell invalidates its old mo.Threads.
     previous = seq(1)
     page.get_by_role("button", name="開始", exact=True).click()

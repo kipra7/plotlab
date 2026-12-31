@@ -1,9 +1,16 @@
 # plotlab
 
+[日本語ガイド｜仮想の電圧を2系列で表示し、CSVに保存する](docs/guide-ja.md)
+
 測定結果を1行ずつ全件保持し、描画から独立してCSVに保存するライブラリです。
 DatasetとCSV保存に加え、`from plotlab import RealtimePlot`でリアルタイム描画を利用できます。
 既定は2 Hz・最新10,000行です。使い方は[RealtimePlot](docs/realtimeplot.md)を参照してください。
 `plot.show()`で呼び出したセルに図を表示し、`plot.start()`で定期更新を開始します。
+
+同じX軸に複数系列を重ねるには `RealtimePlot(data, x="time", y=["ch1", "ch2"], mode="lines+markers")`
+を使います。Notebookの再実行時は `name="monitor"` を付けると同名の古い表示を閉じます。
+`plotlab.stop_all()` で図と数値表示をまとめて停止し、`plotlab.close_all()` で破棄できます。
+どちらも測定やCSV記録には影響しません。
 
 Datasetの最新値を1列ずつ数値表示する`LatestValue`も利用できます。
 `LatestValue(data, column="voltage", format=".4f")`で作成し、`show()`と`start()`で表示・更新します。
@@ -43,6 +50,12 @@ data.save_csv("IV_copy.csv")
   CSV内の時刻にはタイムゾーンも含めます。`timestamped_path(path)`は候補Pathだけを生成します。
 - 既存ファイルは上書きしません。一括出力だけは`overwrite=True`で上書きを指定できます。
   保存先フォルダーは事前に作成してください。
+
+一括保存は開始時の行数を固定し、分割して書き出します。出力中の追加行は次回の保存対象です。
+`overwrite=True` は同じディレクトリの一時ファイルを閉じてから保存先を置換するため、
+書き込み失敗時にも元ファイルを維持します。置換によりファイルの権限やハードリンクの関係が変わる場合があります。
+同一PythonプロセスのPlotlabからは別Dataset経由でも記録・出力中のファイルを上書きできません。
+別プロセスや外部アプリの操作は保護対象外です。
 
 逐次記録は既定で毎行flushします。`with`からの正常終了・例外・KeyboardInterruptで
 ファイルを閉じます。`flush_interval=1.0`などを指定すると、追加時に経過時間を確認して

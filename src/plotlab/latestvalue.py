@@ -6,7 +6,7 @@ import threading
 import time
 import warnings
 
-from . import _display
+from . import _display, _views
 from .dataset import Dataset
 
 
@@ -19,7 +19,7 @@ class LatestValue:
 
     _STOP_TIMEOUT = 5.0
 
-    def __init__(self, data, *, column, refresh_hz=2, format=".6g"):
+    def __init__(self, data, *, column, refresh_hz=2, format=".6g", name=None):
         if not isinstance(data, Dataset):
             raise TypeError("data must be a Dataset")
         columns = data.columns()
@@ -58,6 +58,11 @@ class LatestValue:
         self._last_sequence = 0
         self._last_error = None
         self._view = None
+        try:
+            _views.register(self, name)
+        except BaseException:
+            self.close()
+            raise
 
     def _check_open(self):
         if self._closed:

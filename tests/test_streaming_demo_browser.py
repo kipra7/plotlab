@@ -46,6 +46,10 @@ def page(tmp_path, request):
         source = (root / notebook).read_text(encoding="utf-8")
         source = source.replace("    plot1\n", "    plot1.show()\n")
         source = source.replace("    plot2\n", "    plot2.show()\n")
+        source = source.replace(
+            'x="time", y="voltage"',
+            'x="time", y=["voltage", "current"], mode="lines+markers"',
+        )
         target = tmp_path / "realtimeplot_show.py"
         target.write_text(source, encoding="utf-8")
         notebook = str(target)

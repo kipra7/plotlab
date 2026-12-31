@@ -5,7 +5,7 @@ import threading
 import time
 import warnings
 
-from . import _display
+from . import _display, _views
 from .dataset import Dataset
 
 
@@ -22,7 +22,7 @@ def _positive(value, name, *, integer=False):
 
 
 class RealtimePlot:
-    """Display one numeric x/y series without owning acquisition or CSV.
+    """Display numeric series sharing an x column without owning acquisition or CSV.
 
     Call show() or put the object at the end of a notebook cell, then call
     start(). stop() reflects the latest snapshot; close() is terminal.
@@ -31,11 +31,29 @@ class RealtimePlot:
 
     _STOP_TIMEOUT = 5.0
 
-    def __init__(self, data, *, x, y, refresh_hz=2, max_points=10000, backend="plotly"):
+    def __init__(
+        self,
+        data,
+        *,
+        x,
+        y,
+        refresh_hz=2,
+        max_points=10000,
+        backend="plotly",
+        mode="lines",
+        marker_size=6,
+        name=None,
+    ):
         if not isinstance(data, Dataset):
             raise TypeError("data must be a Dataset")
         columns = data.columns()
-        if x not in columns or y not in columns:
+        ys = tuple(y) if isinstance(y, (list, tuple)) else (y,)
+        if (
+            not ys
+            or any(key not in columns for key in ys)
+            or x not in columns
+            or len(set(ys)) != len(ys)
+        ):
             raise ValueError(f"x and y must be column keys from {columns}")
         if backend != "plotly":
             raise ValueError("only backend='plotly' is currently supported")
@@ -44,9 +62,15 @@ class RealtimePlot:
         from ._plotly import PlotlyBackend
 
         self._data = data
-        self._indices = (columns.index(x), columns.index(y))
+        self._indices = (columns.index(x), tuple(columns.index(key) for key in ys))
         labels = data.columns(labels=True)
-        self._backend = PlotlyBackend(*(labels[i] for i in self._indices))
+        _positive(marker_size, "marker_size")
+        self._backend = PlotlyBackend(
+            labels[self._indices[0]],
+            tuple(labels[i] for i in self._indices[1]),
+            mode,
+            marker_size,
+        )
         self._refresh_hz, self._max_points = refresh_hz, max_points
         self._lock = threading.RLock()
         self._lifecycle = threading.RLock()
@@ -59,6 +83,11 @@ class RealtimePlot:
         self._displayed_points = 0
         self._last_error = None
         self._view = None
+        try:
+            _views.register(self, name)
+        except BaseException:
+            self.close()
+            raise
 
     def _check_open(self):
         if self._closed:
@@ -176,12 +205,14 @@ class RealtimePlot:
             "grid",
             "line_color",
             "line_width",
+            "mode",
+            "marker_size",
             "refresh_hz",
             "max_points",
         }
         if options.keys() - allowed:
             raise TypeError(f"unknown settings: {sorted(options.keys() - allowed)}")
-        for key in ("refresh_hz", "max_points", "line_width"):
+        for key in ("refresh_hz", "max_points", "line_width", "marker_size"):
             if key in options:
                 _positive(options[key], key, integer=key == "max_points")
         for key in ("title", "xlabel", "ylabel", "line_color"):

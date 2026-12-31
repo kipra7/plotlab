@@ -3,8 +3,11 @@
 import csv
 import json
 import math
+from contextlib import ExitStack, contextmanager
 from datetime import datetime
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from threading import Lock
 from time import monotonic
 
 
@@ -46,19 +49,58 @@ def _writer(file, data, header):
     return writer
 
 
+# Serialize only claims, not data transfer. Resolve symlinks, then compare
+# file identities as well to catch hard links to active recordings.
+_claim_lock = Lock()
+_claimed = set()
+
+
+@contextmanager
+def _claim(path):
+    with _claim_lock:
+        if path in _claimed or (
+            path.exists()
+            and any(other.exists() and path.samefile(other) for other in _claimed)
+        ):
+            raise ValueError(f"CSV path is already in use: {path}")
+        _claimed.add(path)
+    try:
+        yield
+    finally:
+        with _claim_lock:
+            _claimed.remove(path)
+
+
 def export_csv(data, path, *, timestamp, include_metadata, overwrite):
     path, header = _prepare(data, path, timestamp, include_metadata)
-    snapshot = data.snapshot()
-    with data._append_lock:
-        active = data._recording
-        if active is not None and (
-            active.path == path.resolve()
-            or (path.exists() and path.samefile(active.path))
-        ):
-            raise ValueError("cannot export over an active recording")
-        with path.open("w" if overwrite else "x", encoding="utf-8", newline="") as file:
+    target = path.resolve()
+    with _claim(target):
+        # Capture the boundary once. Rows are immutable and append-only.
+        count = len(data)
+
+        def write(file):
             writer = _writer(file, data, header)
-            writer.writerows(snapshot.rows)
+            for start in range(0, count, 8192):
+                with data._data_lock:
+                    rows = data._rows[start : min(start + 8192, count)]
+                writer.writerows(rows)
+
+        if overwrite:
+            # Close before replacement for Windows. The context also cleans
+            # up the temporary file if writing, closing or replacing fails.
+            with NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                newline="",
+                dir=target.parent,
+                delete_on_close=False,
+            ) as file:
+                write(file)
+                file.close()
+                Path(file.name).replace(target)
+        else:
+            with target.open("x", encoding="utf-8", newline="") as file:
+                write(file)
     return path
 
 
@@ -90,20 +132,16 @@ class CsvRecording:
                 self._data, self.path, self._timestamp, self._include_metadata
             )
             self.path = path.resolve()
-            file = self.path.open("x", encoding="utf-8", newline="")
-            self._file = file
-            try:
+            with ExitStack() as stack:
+                stack.enter_context(_claim(self.path))
+                file = stack.enter_context(
+                    self.path.open("x", encoding="utf-8", newline="")
+                )
                 self._writer = _writer(file, self._data, header)
                 self._writer.writerows(self._data.snapshot().rows)
                 file.flush()
-            except BaseException as error:
-                try:
-                    file.close()
-                except BaseException as close_error:  # noqa: BLE001 -- preserve the original error during cleanup
-                    error.add_note(f"Closing CSV also failed: {close_error}")
-                finally:
-                    self._file = None
-                raise
+                self._file = file
+                self._stack = stack.pop_all()
             self._last_flush = monotonic()
             self._data._recording = self
         return self
@@ -142,7 +180,7 @@ class CsvRecording:
     def __exit__(self, exc_type, exc_value, traceback):
         with self._data._append_lock:
             try:
-                self._file.close()
+                self._stack.close()
             except BaseException as error:
                 if exc_value is None:
                     raise

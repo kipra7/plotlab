@@ -35,8 +35,11 @@ data.append(voltage=0.12345, current=0.001)
 ## API
 
 ```python
-LatestValue(data, *, column, refresh_hz=2, format=".6g")
+LatestValue(data, *, column, refresh_hz=2, format=".6g", name=None)
 ```
+
+再実行時に同名の古い表示を閉じるには `name="voltage-display"` のように指定します。
+名前はRealtimePlotと共通です。[再実行と一括停止](realtimeplot.md#notebookでの再実行)も参照してください。
 
 `refresh_hz`は正の有限数。`format`はPythonの数値書式指定で、`".4f"`が小数点以下4桁、
 `".3e"`が指数表記、既定の`".6g"`が有効数字6桁です。`"{:.4f}"`という括弧付きの形式は使いません。

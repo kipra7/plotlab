@@ -1,6 +1,6 @@
 # RealtimePlot
 
-初版は1図1系列の数値折れ線表示です。既定は2 Hz、最新10,000行です。
+同じX列を使う1系列または複数系列を、線・点・線と点で表示します。既定は2 Hz、最新10,000行です。
 Datasetが全件を保持し、RealtimePlotはその表示だけを担当します。
 
 ## インストールと表示
@@ -48,6 +48,45 @@ print("描画を開始しました")  # show()が最後の式でなくても図�
 CSVは従来どおり`with data.record_csv(...)`で管理してください。
 複数の図は同じDatasetを渡して個別に作成します。
 
+## 複数系列とマーカー
+
+```python
+from plotlab import Dataset, RealtimePlot
+
+data = Dataset({"t": "Time (s)", "a": "CH1 (V)", "b": "CH2 (V)"})
+plot = RealtimePlot(data, x="t", y=["a", "b"], mode="lines+markers",
+                    marker_size=7, name="voltage-monitor")
+plot.configure(ylabel="Voltage (V)")
+plot.show()
+plot.start()
+data.append(t=0, a=0.012, b=0.011)
+data.append(t=1, a=0.013, b=None)
+data.append(t=2, a=0.014, b=0.012)
+```
+
+`y` は従来の文字列、または重複のない列キーのリスト・タプルです。
+全系列が同じY軸を使います。凡例には各列の表示名が出ます。
+欠測は系列ごとに処理し、Xが欠測の行は全系列で欠測になります。
+表示点数は窓の行数で、系列数を掛けません。全系列が全欠測なら0です。
+
+`mode` は `"lines"`（既定）、`"markers"`、`"lines+markers"` から選べます。
+最初の1点や孤立点を見たい場合はマーカーを使います。
+`plot.configure(mode="markers", marker_size=5)` で全系列を一括変更できます。
+マーカーサイズの既定は6です。色はPlotlyが系列別に割り当てます。
+`line_color` を指定すると各系列の線色を同じ色に設定します。
+色やサイズはデータ到着前にも検証します。
+
+## Notebookでの再実行
+
+`name` は任意です。指定すると同じPythonプロセス内で同じ名前の
+RealtimePlotまたはLatestValueを作り直す際に、古い表示の更新を停止してWidgetを閉じます。
+別々に残す図には別名を使ってください。名前を省略すると自動置換しません。
+
+`plotlab.stop_all()` はすべての図と数値表示を停止し、最終更新を行います。
+再開は各表示の `start()` で行います。`plotlab.close_all()` は一括で破棄します。
+いずれも計測処理やCSV記録は継続します。一部が失敗しても残りの表示を処理してから
+`ExceptionGroup` で報告します。
+
 ## 設定
 
 ```python
@@ -77,7 +116,7 @@ Widgetのブラウザ側・通信コールバックのエラーはノートブ�
 それらすべてを`last_error`で検出する機構ではありません。
 
 Marimoでは開始セルの無効化・再実行時の停止要求を検知します。
-Jupyterでは明示的な停止を基本とし、インスタンスを置き換える前に古い`plot.close()`を呼びます。
+Jupyterで名前を省略した場合は、インスタンスを置き換える前に古い`plot.close()`を呼びます。
 停止を5秒待ってもワーカーが終了しない場合はTimeoutErrorを返し、重複ワーカーを起動しません。
 
 ## デモと検証
